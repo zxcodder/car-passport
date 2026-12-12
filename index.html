@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>Техпаспорт авто</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="car-data.js"></script>
 <style>
   :root {
     --fb-bg: #ffffff; --fb-sec: #f1f1f4; --fb-text: #111; --fb-hint: #8e8e93;
@@ -147,6 +148,7 @@
   }
   .sheet textarea { min-height: 70px; resize: vertical; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row2 > * { min-width: 0; }
   [hidden] { display: none !important; }
 
   /* Вибір зі списку (марка / модель) */
@@ -165,6 +167,8 @@
   .picker-opt { display: flex; justify-content: space-between; width: 100%; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 16px; }
   .picker-opt:last-child { border-bottom: 0; }
   .picker-opt.active { color: var(--btn); font-weight: 600; }
+  .sw { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(128,128,128,.5); margin-right: 8px; vertical-align: -2px; }
+  .picker-group .section-title { margin-top: 12px; }
   .picker-empty { padding: 14px; color: var(--hint); text-align: center; }
 
   .toast {
@@ -218,15 +222,16 @@ const DEFAULT_CATEGORIES = [
 
 // [ключ, підпис, тип, підказка]
 const CAR_FIELDS = [
-  ['make', 'Марка', 'text', 'Toyota'],
-  ['model', 'Модель', 'text', 'Camry'],
-  ['year', 'Рік випуску', 'number', '2015'],
+  ['make', 'Марка', 'pick', ''],
+  ['model', 'Модель', 'pick', ''],
+  ['year', 'Рік випуску', 'pick', ''],
   ['plate', 'Держномер', 'text', 'AA 1234 BB'],
   ['vin', 'VIN', 'text', '17 символів'],
-  ['engine', 'Двигун', 'text', '2.5 бензин'],
-  ['gearbox', 'Коробка', 'text', 'Автомат'],
-  ['drive', 'Привід', 'text', 'Передній'],
-  ['color', 'Колір', 'text', 'Сірий'],
+  ['engine', 'Двигун', 'pick', ''],
+  ['gearbox', 'Коробка', 'pick', ''],
+  ['drive', 'Привід', 'pick', ''],
+  ['body', 'Кузов', 'pick', ''],
+  ['color', 'Колір', 'pick', ''],
   ['purchaseDate', 'Дата покупки', 'date', ''],
   ['purchaseMileage', 'Пробіг при покупці, км', 'number', ''],
   ['insuranceUntil', 'Страховка дійсна до', 'date', ''],
@@ -293,7 +298,7 @@ const CAR_DB = Object.fromEntries(Object.entries({
   'УАЗ': '469,Hunter,Patriot,Буханка',
 }).map(([brand, models]) => [brand, models.split(',')]));
 
-const LEVEL_ORDER ={ overdue: 0, soon: 1, unknown: 2, ok: 3, none: 4 };
+const LEVEL_ORDER = { overdue: 0, soon: 1, unknown: 2, ok: 3, none: 4 };
 
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -554,6 +559,7 @@ function renderPassport() {
     let val = type === 'date' ? fmtDate(v) : k === 'purchaseMileage' ? fmtKm(num(v)) : v;
     val = esc(val);
     if (k === 'vin') val = `<span class="mono">${val}</span>`;
+    if (k === 'color') val = swatch(v) + val;
     if (k === 'notes') val = `<span style="white-space:pre-wrap">${val}</span>`;
     rows.push([label.replace(', км', ''), val]);
   });
@@ -670,31 +676,68 @@ function categoryForm(id) {
   </form>`;
 }
 
-function pickerField(name, label, placeholder) {
+const fieldLabel = name => (CAR_FIELDS.find(f => f[0] === name) || [])[1] || name;
+const swatch = v => COLORS[v] ? `<i class="sw" style="background:${COLORS[v]}"></i>` : '';
+
+function pickerField(name) {
   const v = ui.carDraft[name] || '';
-  return `<div class="lbl">${label}
+  return `<div class="lbl">${esc(fieldLabel(name))}
     <button type="button" class="picker${v ? '' : ' empty'}" data-action="pick" data-field="${name}">
-      <span>${esc(v || placeholder)}</span><span class="muted">▾</span>
+      <span>${name === 'color' ? swatch(v) : ''}${esc(v || 'Вибрати')}</span><span class="muted">▾</span>
     </button>
     <input type="hidden" name="${name}" value="${esc(v)}">
   </div>`;
 }
 
+// Що показувати у списку для кожного поля: { title, hint, groups: [{ title, items }] }
+function pickerOptions(field) {
+  const d = ui.carDraft;
+  switch (field) {
+    case 'make':
+      return { title: 'Марка', groups: [{ items: Object.keys(CAR_DB).sort((a, b) => a.localeCompare(b, 'uk')) }] };
+    case 'model':
+      return { title: 'Модель ' + d.make, groups: [{ items: CAR_DB[d.make] || [] }], emptyMsg: 'Для цієї марки списку нема — впиши модель вручну' };
+    case 'year': {
+      const now = new Date().getFullYear(), items = [];
+      for (let y = now + 1; y >= 1970; y--) items.push(String(y));
+      return { title: 'Рік випуску', groups: [{ items }] };
+    }
+    case 'engine': {
+      const typical = enginesFor(d.make, d.model);
+      const name = [d.make, d.model].filter(Boolean).join(' ');
+      return {
+        title: 'Двигун',
+        hint: typical.length
+          ? `Двигуни, які ставили на ${name} (у різні роки). Нема свого — впиши вручну, напр. «2.0 газ/бензин».`
+          : (name ? `Для ${name} даних про двигуни поки нема — вибери об'єм і паливо або впиши свій.` : 'Вибери об\'єм і паливо або впиши свій.'),
+        groups: typical.length
+          ? [{ title: 'Для ' + name, items: typical }, { title: 'Інші', items: GENERIC_ENGINES.filter(x => !typical.includes(x)) }]
+          : [{ items: GENERIC_ENGINES }],
+      };
+    }
+    default:
+      return { title: fieldLabel(field), groups: [{ items: PICK_LISTS[field] || [] }] };
+  }
+}
+
 function pickerView(field) {
-  const make = ui.carDraft.make || '';
-  const opts = field === 'make'
-    ? Object.keys(CAR_DB).sort((a, b) => a.localeCompare(b, 'uk'))
-    : (CAR_DB[make] || []);
+  const o = pickerOptions(field);
   const cur = ui.carDraft[field] || '';
+  const total = o.groups.reduce((n, g) => n + g.items.length, 0);
+  const opt = v => `<button type="button" class="picker-opt${v === cur ? ' active' : ''}" data-action="pick-value" data-field="${field}" data-value="${esc(v)}">
+      <span>${swatch(v)}${esc(v)}</span>${v === cur ? '<span>✓</span>' : ''}</button>`;
   return `<div class="picker-head">
-      <h2>${field === 'make' ? 'Марка' : 'Модель ' + esc(make)}</h2>
-      <input data-picker-search placeholder="${opts.length ? 'Пошук або свій варіант' : 'Впиши модель'}" autocomplete="off">
+      <h2>${esc(o.title)}</h2>
+      <input data-picker-search placeholder="${total ? 'Пошук або свій варіант' : 'Впиши вручну'}" autocomplete="off">
     </div>
-    <div class="picker-list">
-      ${opts.map(o => `<button type="button" class="picker-opt${o === cur ? ' active' : ''}" data-action="pick-value" data-field="${field}" data-value="${esc(o)}"><span>${esc(o)}</span>${o === cur ? '<span>✓</span>' : ''}</button>`).join('')}
-      <div class="picker-empty"${opts.length ? ' hidden' : ''}>${opts.length ? 'Нічого не знайдено' : 'Для цієї марки списку нема — впиши модель вручну'}</div>
-    </div>
+    ${o.hint ? `<p class="muted small" style="margin:0 4px 10px">${esc(o.hint)}</p>` : ''}
+    ${o.groups.map(g => `<div class="picker-group">
+      ${g.title ? `<div class="section-title">${esc(g.title)}</div>` : ''}
+      <div class="picker-list">${g.items.map(opt).join('')}</div>
+    </div>`).join('')}
+    <div class="picker-empty"${total ? ' hidden' : ''}>${esc(o.emptyMsg || 'Нічого не знайдено')}</div>
     <button type="button" class="btn primary block" data-action="pick-custom" data-field="${field}" hidden></button>
+    ${cur ? `<button type="button" class="btn danger block" data-action="pick-clear" data-field="${field}">Очистити</button>` : ''}
     <button type="button" class="btn block" data-action="close">Скасувати</button>`;
 }
 
@@ -708,6 +751,7 @@ function filterPicker(input) {
     b.hidden = !ok; if (ok) shown++;
     if (v === q) exact = true;
   });
+  sheet.querySelectorAll('.picker-group').forEach(g => { g.hidden = !g.querySelector('.picker-opt:not([hidden])'); });
   const total = sheet.querySelectorAll('.picker-opt').length;
   sheet.querySelector('.picker-empty').hidden = shown > 0 || (total > 0 && !q);
   const custom = sheet.querySelector('[data-action=pick-custom]');
@@ -717,27 +761,32 @@ function filterPicker(input) {
 
 function setPicked(field, value) {
   const d = ui.carDraft;
-  const makeChanged = field === 'make' && value !== d.make;
+  const changed = d[field] !== value;
   d[field] = value;
-  if (makeChanged) d.model = '';
+  if (field === 'make' && changed) { d.model = ''; d.engine = ''; }
+  if (field === 'model' && changed && d.engine && !enginesFor(d.make, value).includes(d.engine)) d.engine = '';
   closeModal(); // повертаємось до форми авто
-  if (makeChanged) openModal(() => pickerView('model')); // одразу пропонуємо модель
+  // ланцюжок: марка → модель → двигун
+  if (field === 'make' && changed) openModal(() => pickerView('model'));
+  else if (field === 'model' && changed && value && enginesFor(d.make, value).length) openModal(() => pickerView('engine'));
 }
 
 function carForm() {
   const c = ui.carDraft;
-  const field =([k, label, type, ph]) => type === 'textarea'
+  const field = ([k, label, type, ph]) => type === 'pick' ? pickerField(k)
+    : type === 'textarea'
     ? `<label>${label}<textarea name="${k}" placeholder="${esc(ph)}">${esc(c[k] || '')}</textarea></label>`
     : `<label>${label}<input type="${type}" name="${k}"${type === 'number' ? ' inputmode="numeric" min="0"' : ''}${k === 'vin' ? ' maxlength="17" style="text-transform:uppercase"' : ''} placeholder="${esc(ph)}" value="${esc(c[k] ?? '')}"></label>`;
   const f = Object.fromEntries(CAR_FIELDS.map(x => [x[0], x]));
   const pair = (a, b) => `<div class="row2">${field(f[a])}${field(f[b])}</div>`;
   return `<form data-form="car"><h2>Техпаспорт</h2>
-    <div class="row2">${pickerField('make', 'Марка', 'Вибрати')}${pickerField('model', 'Модель', 'Вибрати')}</div>
+    ${pair('make', 'model')}
     ${pair('year', 'plate')}
     ${field(f.vin)}
     <label>Поточний пробіг, км<input type="number" name="mileage" min="0" step="1" inputmode="numeric" value="${esc(c.mileage ?? '')}"></label>
-    ${pair('engine', 'gearbox')}
-    ${pair('drive', 'color')}
+    ${field(f.engine)}
+    ${pair('gearbox', 'drive')}
+    ${pair('body', 'color')}
     ${pair('purchaseDate', 'purchaseMileage')}
     ${pair('insuranceUntil', 'inspectionUntil')}
     ${field(f.notes)}
@@ -770,6 +819,7 @@ const actions = {
     openModal(() => pickerView(field));
   },
   'pick-value'(el) { setPicked(el.dataset.field, el.dataset.value); },
+  'pick-clear'(el) { ui.carDraft[el.dataset.field] = ''; closeModal(); },
   'pick-custom'(el) {
     const v = el.closest('.sheet').querySelector('[data-picker-search]').value.trim();
     if (v) setPicked(el.dataset.field, v);
