@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Техпаспорт авто</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --fb-bg: #ffffff; --fb-sec: #f1f1f4; --fb-text: #111; --fb-hint: #8e8e93;
+    --fb-link: #2481cc; --fb-btn: #2481cc; --fb-btn-text: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fb-bg: #17212b; --fb-sec: #0e1621; --fb-text: #f5f5f5; --fb-hint: #708499;
+      --fb-link: #6ab3f3; --fb-btn: #5288c1; --fb-btn-text: #fff;
+    }
+  }
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, var(--fb-sec));
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, var(--fb-bg)));
+    --text: var(--tg-theme-text-color, var(--fb-text));
+    --hint: var(--tg-theme-hint-color, var(--fb-hint));
+    --link: var(--tg-theme-link-color, var(--fb-link));
+    --btn: var(--tg-theme-button-color, var(--fb-btn));
+    --btn-text: var(--tg-theme-button-text-color, var(--fb-btn-text));
+    --danger: var(--tg-theme-destructive-text-color, #e53935);
+    --line: rgba(128, 128, 128, .2);
+    --ok: #2e9e5b;   --ok-bg: rgba(46, 158, 91, .15);
+    --warn: #d99100; --warn-bg: rgba(232, 163, 23, .18);
+    --bad: #e53935;  --bad-bg: rgba(229, 57, 53, .15);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+  }
+  body.modal-open { overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 16px; background: var(--card); position: sticky; top: 0; z-index: 5;
+    border-bottom: 1px solid var(--line);
+  }
+  .h-title { font-size: 18px; font-weight: 700; }
+  .plate {
+    display: inline-block; margin-top: 4px; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 4px;
+    font: 600 13px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5px;
+  }
+  .mileage { display: flex; flex-direction: column; align-items: flex-end; padding: 6px 10px; border-radius: 10px; background: var(--bg); flex: none; }
+  .mileage b { font-size: 16px; white-space: nowrap; }
+  .muted { color: var(--hint); }
+  .small { font-size: 12px; }
+
+  main { padding: 12px 12px 16px; max-width: 640px; margin: 0 auto; }
+  .section-title { margin: 16px 4px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--hint); }
+  .card { display: block; width: 100%; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+  .sheet .card { background: var(--bg); }
+
+  .cat-top { display: flex; align-items: center; gap: 10px; }
+  .icon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+  .cat-name { font-weight: 600; flex: 1; min-width: 0; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--hint); white-space: nowrap; }
+  .lvl-ok .badge { background: var(--ok-bg); color: var(--ok); }
+  .lvl-soon .badge { background: var(--warn-bg); color: var(--warn); }
+  .lvl-overdue .badge { background: var(--bad-bg); color: var(--bad); }
+  .cat-info { margin: 6px 0 0 38px; font-size: 13px; color: var(--hint); }
+  .cat-info b { color: var(--text); }
+  .progress { height: 6px; border-radius: 3px; background: var(--line); margin: 8px 0 0 38px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
+  .lvl-soon .progress i { background: var(--warn); }
+  .lvl-overdue .progress i { background: var(--bad); }
+  .cat-left { margin: 6px 0 0 38px; font-size: 13px; font-weight: 600; }
+  .lvl-ok .cat-left { color: var(--ok); }
+  .lvl-soon .cat-left { color: var(--warn); }
+  .lvl-overdue .cat-left { color: var(--bad); }
+
+  .alert { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; margin-bottom: 8px; font-size: 14px; }
+  .alert.bad { background: var(--bad-bg); }
+  .alert.warn { background: var(--warn-bg); }
+
+  .rec { display: flex; gap: 12px; align-items: flex-start; }
+  .rec-main { flex: 1; min-width: 0; }
+  .rec-title { font-weight: 600; }
+  .rec-meta { font-size: 13px; color: var(--hint); }
+  .rec-notes { font-size: 13px; margin-top: 4px; white-space: pre-wrap; }
+  .rec-cost { font-weight: 600; white-space: nowrap; }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: var(--card); white-space: nowrap; font-size: 14px; }
+  .chip.active { background: var(--btn); color: var(--btn-text); }
+
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .kv:last-child { border-bottom: 0; }
+  .kv > span:first-child { color: var(--hint); flex: none; }
+  .kv > span:last-child { text-align: right; word-break: break-word; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--card); border-radius: 14px; padding: 10px 6px; text-align: center; }
+  .stat b { display: block; font-size: 16px; }
+  .stat span { font-size: 12px; color: var(--hint); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 16px; border-radius: 10px; font-weight: 600; background: var(--card); text-align: center; }
+  .sheet .btn { background: var(--bg); }
+  .btn.primary, .sheet .btn.primary { background: var(--btn); color: var(--btn-text); }
+  .btn.danger { color: var(--danger); }
+  .btn.block { display: flex; width: 100%; margin-top: 8px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-row .btn { flex: 1; }
+
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 6;
+  }
+  .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font-size: 11px; color: var(--hint); }
+  .tabs button span { font-size: 20px; filter: grayscale(1); opacity: .7; }
+  .tabs button.active { color: var(--btn); font-weight: 600; }
+  .tabs button.active span { filter: none; opacity: 1; }
+
+  .fab {
+    position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 56px; height: 56px; border-radius: 50%; background: var(--btn); color: var(--btn-text);
+    font-size: 30px; line-height: 56px; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); z-index: 7;
+  }
+  .fab[hidden] { display: none; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+  .modal[hidden] { display: none; }
+  .sheet {
+    background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    animation: up .2s ease;
+  }
+  @keyframes up { from { transform: translateY(30px); opacity: .5; } }
+  .sheet h2 { margin: 0 0 12px; font-size: 19px; }
+  .sheet label { display: block; font-size: 13px; color: var(--hint); margin-bottom: 10px; }
+  .sheet input, .sheet select, .sheet textarea {
+    display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 16px;
+  }
+  .sheet textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: rgba(0, 0, 0, .82); color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  .empty { text-align: center; color: var(--hint); padding: 30px 16px; }
+  .empty .big { font-size: 42px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<header id="header"></header>
+<main id="view"><div class="empty">Завантаження…</div></main>
+<button id="fab" class="fab" data-action="add-record" aria-label="Додати запис" hidden>+</button>
+<nav id="tabs" class="tabs">
+  <button data-action="tab" data-tab="service"><span>🔧</span>Обслуговування</button>
+  <button data-action="tab" data-tab="history"><span>📋</span>Історія</button>
+  <button data-action="tab" data-tab="passport"><span>🚗</span>Техпаспорт</button>
+</nav>
+<div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------- Telegram ---------- */
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+const inTelegram = !!(tg && tg.initData);
+const tgAtLeast = v => { try { return !!(tg && tg.isVersionAtLeast(v)); } catch (e) { return false; } };
+
+/* ---------- Constants ---------- */
+const LS_KEY = 'carPassport.v1';
+const CHUNK = 4000; // CloudStorage: до 4096 символів на значення
+
+const DEFAULT_CATEGORIES = [
+  { id: 'oil',      icon: '🛢️', name: 'Моторне масло',        intervalKm: 10000, intervalMonths: 12 },
+  { id: 'filters',  icon: '🌀', name: 'Фільтри',              intervalKm: 15000, intervalMonths: 12 },
+  { id: 'brakes',   icon: '🛑', name: 'Гальма',               intervalKm: 30000, intervalMonths: null },
+  { id: 'chassis',  icon: '🔩', name: 'Ходова',               intervalKm: null,  intervalMonths: null },
+  { id: 'steering', icon: '🎯', name: 'Рульове',              intervalKm: null,  intervalMonths: null },
+  { id: 'gearbox',  icon: '⚙️', name: 'Трансмісія / КПП',     intervalKm: 60000, intervalMonths: null },
+  { id: 'timing',   icon: '⏱️', name: 'ГРМ',                  intervalKm: 90000, intervalMonths: 60 },
+  { id: 'cooling',  icon: '❄️', name: 'Охолодження',          intervalKm: null,  intervalMonths: 36 },
+  { id: 'electric', icon: '⚡', name: 'Електрика / АКБ',      intervalKm: null,  intervalMonths: null },
+  { id: 'tires',    icon: '🛞', name: 'Шини / диски',         intervalKm: null,  intervalMonths: null },
+  { id: 'body',     icon: '🚗', name: 'Кузов',                intervalKm: null,  intervalMonths: null },
+  { id: 'other',    icon: '🔧', name: 'Інше',                 intervalKm: null,  intervalMonths: null },
+];
+
+// [ключ, підпис, тип, підказка]
+const CAR_FIELDS = [
+  ['make', 'Марка', 'text', 'Toyota'],
+  ['model', 'Модель', 'text', 'Camry'],
+  ['year', 'Рік випуску', 'number', '2015'],
+  ['plate', 'Держномер', 'text', 'AA 1234 BB'],
+  ['vin', 'VIN', 'text', '17 символів'],
+  ['engine', 'Двигун', 'text', '2.5 бензин'],
+  ['gearbox', 'Коробка', 'text', 'Автомат'],
+  ['drive', 'Привід', 'text', 'Передній'],
+  ['color', 'Колір', 'text', 'Сірий'],
+  ['purchaseDate', 'Дата покупки', 'date', ''],
+  ['purchaseMileage', 'Пробіг при покупці, км', 'number', ''],
+  ['insuranceUntil', 'Страховка дійсна до', 'date', ''],
+  ['inspectionUntil', 'Техогляд до', 'date', ''],
+  ['notes', 'Нотатки', 'textarea', ''],
+];
+
+const LEVEL_ORDER = { overdue: 0, soon: 1, unknown: 2, ok: 3, none: 4 };
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const num = v => {
+  if (v === '' || v == null) return null;
+  const n = Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+const sum = arr => arr.reduce((a, b) => a + (b || 0), 0);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const pad = n => String(n).padStart(2, '0');
+const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayISO = () => toISO(new Date());
+const parseISO = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+const daysUntil = iso => daysBetween(todayISO(), iso);
+const addMonthsISO = (iso, months) => {
+  const d = parseISO(iso); const day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + months);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return toISO(d);
+};
+const fmtKm = n => n == null ? '—' : Math.round(n).toLocaleString('uk-UA') + ' км';
+const fmtMoney = n => n == null ? '' : n.toLocaleString('uk-UA', { maximumFractionDigits: 2 }) + ' ₴';
+const fmtDate = iso => { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; };
+
+function haptic(type = 'success') { try { if (tgAtLeast('6.1')) tg.HapticFeedback.notificationOccurred(type); } catch (e) {} }
+function confirmAsk(msg) {
+  return new Promise(res => {
+    if (inTelegram && tgAtLeast('6.2')) tg.showConfirm(msg, ok => res(!!ok));
+    else res(window.confirm(msg));
+  });
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- Storage: Telegram CloudStorage + localStorage ---------- */
+const Store = {
+  cloudN: 0,
+  cloudOk() { return inTelegram && !!tg.CloudStorage && tgAtLeast('6.9'); },
+  call(method, ...args) {
+    return Promise.race([
+      new Promise((res, rej) => tg.CloudStorage[method](...args, (err, v) => err ? rej(err) : res(v))),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000)),
+    ]);
+  },
+  async load() {
+    let local = null, cloud = null;
+    try { local = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
+    if (this.cloudOk()) {
+      try {
+        const meta = await this.call('getItems', ['s_n']);
+        const n = parseInt(meta.s_n, 10) || 0;
+        if (n > 0) {
+          const keys = Array.from({ length: n }, (_, i) => 's_' + i);
+          const parts = await this.call('getItems', keys);
+          cloud = JSON.parse(keys.map(k => parts[k] || '').join(''));
+          this.cloudN = n;
+        }
+      } catch (e) { console.warn('CloudStorage load failed', e); }
+    }
+    if (cloud && local) return (local.updatedAt || 0) > (cloud.updatedAt || 0) ? local : cloud;
+    return cloud || local;
+  },
+  async save(json) {
+    try { localStorage.setItem(LS_KEY, json); } catch (e) {}
+    if (!this.cloudOk()) return;
+    const parts = [];
+    for (let i = 0; i < json.length;) {
+      let end = Math.min(i + CHUNK, json.length);
+      const code = json.charCodeAt(end - 1);
+      if (end < json.length && code >= 0xD800 && code <= 0xDBFF) end--; // не різати emoji навпіл
+      parts.push(json.slice(i, end)); i = end;
+    }
+    for (let i = 0; i < parts.length; i++) await this.call('setItem', 's_' + i, parts[i]);
+    await this.call('setItem', 's_n', String(parts.length));
+    if (this.cloudN > parts.length) {
+      const stale = [];
+      for (let i = parts.length; i < this.cloudN; i++) stale.push('s_' + i);
+      await this.call('removeItems', stale);
+    }
+    this.cloudN = parts.length;
+  },
+};
+
+let saveTimer = null, saveChain = Promise.resolve();
+function flushSave() {
+  clearTimeout(saveTimer); saveTimer = null;
+  const json = JSON.stringify(state);
+  saveChain = saveChain.then(() => Store.save(json)).catch(e => { console.error(e); toast('Не вдалося зберегти в хмару'); });
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 300); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flushSave(); });
+
+/* ---------- State ---------- */
+let state = null;
+const ui = { tab: 'service', historyFilter: 'all' };
+
+function emptyState() {
+  return { version: 1, updatedAt: 0, car: { mileage: null }, categories: DEFAULT_CATEGORIES.map(c => ({ ...c })), records: [] };
+}
+function normalize(s) {
+  const base = emptyState();
+  if (!s || typeof s !== 'object') return base;
+  return {
+    version: 1,
+    updatedAt: s.updatedAt || 0,
+    car: { ...base.car, ...(s.car || {}) },
+    categories: Array.isArray(s.categories) && s.categories.length ? s.categories : base.categories,
+    records: Array.isArray(s.records) ? s.records : [],
+  };
+}
+function commit() { state.updatedAt = Date.now(); render(); saveSoon(); }
+
+const catById = id => state.categories.find(c => c.id === id);
+const byNewest = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.mileage ?? 0) - (a.mileage ?? 0);
+const recordsOf = catId => state.records.filter(r => r.categoryId === catId).sort(byNewest);
+
+function statusOf(cat) {
+  const last = recordsOf(cat.id)[0] || null;
+  const hasInterval = !!(cat.intervalKm || cat.intervalMonths);
+  const s = { last, hasInterval, kmSince: null, kmLeft: null, daysLeft: null, dueDate: null, ratio: 0, level: 'none' };
+  if (!last) { s.level = hasInterval ? 'unknown' : 'none'; return s; }
+  const mil = state.car.mileage;
+  if (last.mileage != null && mil != null) s.kmSince = Math.max(0, mil - last.mileage);
+  if (cat.intervalKm && s.kmSince != null) {
+    s.kmLeft = cat.intervalKm - s.kmSince;
+    s.ratio = Math.max(s.ratio, s.kmSince / cat.intervalKm);
+  }
+  if (cat.intervalMonths && last.date) {
+    s.dueDate = addMonthsISO(last.date, cat.intervalMonths);
+    s.daysLeft = daysUntil(s.dueDate);
+    const total = Math.max(1, daysBetween(last.date, s.dueDate));
+    s.ratio = Math.max(s.ratio, 1 - s.daysLeft / total);
+  }
+  s.level = !hasInterval ? 'none' : s.ratio >= 1 ? 'overdue' : s.ratio >= 0.85 ? 'soon' : 'ok';
+  return s;
+}
+function intervalText(c) {
+  const p = [];
+  if (c.intervalKm) p.push('кожні ' + fmtKm(c.intervalKm));
+  if (c.intervalMonths) p.push((p.length ? '' : 'кожні ') + c.intervalMonths + ' міс.');
+  return p.join(' або ');
+}
+
+/* ---------- Views ---------- */
+function renderHeader() {
+  const c = state.car;
+  const title = [c.make, c.model].filter(Boolean).join(' ') || 'Моє авто';
+  return `<div style="min-width:0">
+      <div class="h-title">${esc(title)}${c.year ? ` <span class="muted">${esc(c.year)}</span>` : ''}</div>
+      ${c.plate ? `<div class="plate">${esc(c.plate)}</div>` : ''}
+    </div>
+    <button class="mileage" data-action="edit-mileage">
+      <span class="muted small">Пробіг ✎</span><b>${fmtKm(c.mileage)}</b>
+    </button>`;
+}
+
+function docAlerts() {
+  return [['insuranceUntil', 'Страховка'], ['inspectionUntil', 'Техогляд']].map(([k, label]) => {
+    const v = state.car[k]; if (!v) return '';
+    const d = daysUntil(v); if (d > 30) return '';
+    const txt = d < 0 ? `${label} прострочено (${fmtDate(v)})`
+      : d === 0 ? `${label} закінчується сьогодні`
+      : `${label} закінчується через ${d} дн. (${fmtDate(v)})`;
+    return `<div class="alert ${d < 0 ? 'bad' : 'warn'}">📄 <span>${esc(txt)}</span></div>`;
+  }).join('');
+}
+
+function catCard(c, s, isStatic = false) {
+  const badge = { overdue: 'Пора міняти', soon: 'Скоро', ok: 'OK', unknown: 'Немає даних' }[s.level];
+  const info = [];
+  if (s.last) {
+    info.push(`Останнє: ${fmtDate(s.last.date)}${s.last.mileage != null ? ' · ' + fmtKm(s.last.mileage) : ''}`);
+    if (s.kmSince != null) info.push(`Пройдено відтоді: <b>${fmtKm(s.kmSince)}</b>`);
+  } else {
+    info.push('Записів ще немає');
+    if (s.hasInterval) info.push('Інтервал: ' + intervalText(c));
+  }
+  let left = '';
+  if (s.last && s.hasInterval) {
+    const p = [];
+    if (s.kmLeft != null) p.push(s.kmLeft >= 0 ? `залишилось ${fmtKm(s.kmLeft)}` : `перепробіг ${fmtKm(-s.kmLeft)}`);
+    if (s.daysLeft != null) p.push(s.daysLeft >= 0 ? `до ${fmtDate(s.dueDate)}` : `строк минув ${fmtDate(s.dueDate)}`);
+    left = cap(p.join(' · '));
+  }
+  const pct = Math.min(100, Math.max(0, Math.round(s.ratio * 100)));
+  const tag = isStatic ? 'div' : 'button';
+  const attrs = isStatic ? '' : ` data-action="open-cat" data-id="${esc(c.id)}"`;
+  return `<${tag} class="card cat lvl-${s.level}"${attrs}>
+    <div class="cat-top"><span class="icon">${esc(c.icon)}</span><span class="cat-name">${esc(c.name)}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</div>
+    <div class="cat-info">${info.join('<br>')}</div>
+    ${s.last && s.hasInterval ? `<div class="progress"><i style="width:${pct}%"></i></div>` : ''}
+    ${left ? `<div class="cat-left">${esc(left)}</div>` : ''}
+  </${tag}>`;
+}
+
+function renderService() {
+  const items = state.categories.map(c => ({ c, s: statusOf(c) }))
+    .sort((a, b) => LEVEL_ORDER[a.s.level] - LEVEL_ORDER[b.s.level]);
+  const bad = items.filter(i => i.s.level === 'overdue').length;
+  const soon = items.filter(i => i.s.level === 'soon').length;
+  let out = docAlerts();
+  if (bad) out += `<div class="alert bad">⚠️ <span>Пора робити заміну: <b>${bad}</b></span></div>`;
+  if (soon) out += `<div class="alert warn">🕒 <span>Скоро заміна: <b>${soon}</b></span></div>`;
+  if (state.car.mileage == null) out += `<div class="alert warn">📍 <span>Вкажи поточний пробіг (вгорі справа), щоб рахувати, скільки пройдено після заміни.</span></div>`;
+  out += `<div class="section-title">Вузли та інтервали</div>`;
+  out += items.map(({ c, s }) => catCard(c, s)).join('');
+  out += `<button class="btn block" data-action="add-cat">＋ Додати свою категорію</button>`;
+  return out;
+}
+
+function recItem(r, showCat = true) {
+  const c = catById(r.categoryId);
+  const meta = [showCat ? c?.name : null, fmtDate(r.date), r.mileage != null ? fmtKm(r.mileage) : null, r.service]
+    .filter(Boolean).map(esc).join(' · ');
+  return `<button class="card rec" data-action="edit-record" data-id="${esc(r.id)}">
+    <span class="icon">${esc(c?.icon || '🔧')}</span>
+    <div class="rec-main">
+      <div class="rec-title">${esc(r.title)}</div>
+      <div class="rec-meta">${meta}</div>
+      ${r.notes ? `<div class="rec-notes">${esc(r.notes)}</div>` : ''}
+    </div>
+    ${r.cost ? `<div class="rec-cost">${fmtMoney(r.cost)}</div>` : ''}
+  </button>`;
+}
+
+function renderHistory() {
+  if (!state.records.length) {
+    return `<div class="empty"><div class="big">📋</div>Записів ще немає.<br>Натисни «+», щоб додати перший ремонт чи заміну.</div>`;
+  }
+  const used = state.categories.filter(c => state.records.some(r => r.categoryId === c.id));
+  if (ui.historyFilter !== 'all' && !used.some(c => c.id === ui.historyFilter)) ui.historyFilter = 'all';
+  const f = ui.historyFilter;
+  const recs = state.records.filter(r => f === 'all' || r.categoryId === f).sort(byNewest);
+  const total = sum(recs.map(r => r.cost));
+  const chip = (id, label) => `<button class="chip${f === id ? ' active' : ''}" data-action="filter" data-cat="${esc(id)}">${esc(label)}</button>`;
+  return `<div class="chips">${chip('all', 'Всі')}${used.map(c => chip(c.id, c.icon + ' ' + c.name)).join('')}</div>
+    <div class="section-title">Записів: ${recs.length}${total ? ' · ' + fmtMoney(total) : ''}</div>
+    ${recs.map(r => recItem(r, f === 'all')).join('')}`;
+}
+
+function renderPassport() {
+  const c = state.car;
+  let out = '';
+  if (!c.make && !c.model) {
+    out += `<div class="card"><b>👋 Заповни техпаспорт авто</b><div class="muted" style="margin-top:4px">Марка, модель, VIN, номер, пробіг, страховка. Після цього веди історію ремонтів у вкладці «Обслуговування».</div></div>`;
+  }
+  const rows = [['Поточний пробіг', esc(fmtKm(c.mileage)) + (c.mileageDate ? ` <span class="muted small">на ${fmtDate(c.mileageDate)}</span>` : '')]];
+  CAR_FIELDS.forEach(([k, label, type]) => {
+    const v = c[k]; if (v == null || v === '') return;
+    let val = type === 'date' ? fmtDate(v) : k === 'purchaseMileage' ? fmtKm(num(v)) : v;
+    val = esc(val);
+    if (k === 'vin') val = `<span class="mono">${val}</span>`;
+    if (k === 'notes') val = `<span style="white-space:pre-wrap">${val}</span>`;
+    rows.push([label.replace(', км', ''), val]);
+  });
+  out += `<div class="card">${rows.map(([l, v]) => `<div class="kv"><span>${esc(l)}</span><span>${v}</span></div>`).join('')}</div>`;
+  out += `<button class="btn primary block" data-action="edit-car">✏️ Редагувати дані авто</button>`;
+
+  const year = String(new Date().getFullYear());
+  out += `<div class="section-title">Статистика</div>
+    <div class="stats">
+      <div class="stat"><b>${state.records.length}</b><span>записів</span></div>
+      <div class="stat"><b>${fmtMoney(sum(state.records.map(r => r.cost))) || '0 ₴'}</b><span>всього</span></div>
+      <div class="stat"><b>${fmtMoney(sum(state.records.filter(r => (r.date || '').startsWith(year)).map(r => r.cost))) || '0 ₴'}</b><span>за ${year}</span></div>
+    </div>`;
+
+  out += `<div class="section-title">Дані</div>
+    <div class="card small muted">${Store.cloudOk()
+      ? '☁️ Дані зберігаються в хмарі Telegram і доступні з будь-якого твого пристрою.'
+      : '💾 Дані зберігаються локально в цьому браузері. Відкрий застосунок через Telegram, щоб зберігати в хмарі.'}</div>
+    <div class="btn-row"><button class="btn" data-action="export">📤 Резервна копія</button><button class="btn" data-action="import">📥 Відновити</button></div>`;
+  return out;
+}
+
+function render() {
+  $('#header').innerHTML = renderHeader();
+  $('#view').innerHTML = ui.tab === 'service' ? renderService() : ui.tab === 'history' ? renderHistory() : renderPassport();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
+  $('#fab').hidden = ui.tab === 'passport';
+}
+
+/* ---------- Modals ---------- */
+const modalStack = [];
+function showModal() {
+  const m = $('#modal'), sheet = m.querySelector('.sheet');
+  sheet.innerHTML = modalStack[modalStack.length - 1]();
+  sheet.scrollTop = 0;
+  m.hidden = false;
+  document.body.classList.add('modal-open');
+  try { if (tgAtLeast('6.1')) tg.BackButton.show(); } catch (e) {}
+}
+function openModal(fn) { modalStack.push(fn); showModal(); }
+function closeModal() {
+  modalStack.pop();
+  if (modalStack.length) return showModal();
+  $('#modal').hidden = true;
+  document.body.classList.remove('modal-open');
+  try { if (tgAtLeast('6.1')) tg.BackButton.hide(); } catch (e) {}
+}
+function closeAllModals() { modalStack.length = 1; closeModal(); }
+
+const formButtons = () => `<div class="btn-row"><button type="button" class="btn" data-action="close">Скасувати</button><button type="submit" class="btn primary">Зберегти</button></div>`;
+
+function mileageForm() {
+  const maxRec = Math.max(0, ...state.records.map(r => r.mileage || 0));
+  return `<form data-form="mileage"><h2>Поточний пробіг</h2>
+    <label>Пробіг, км<input type="number" name="mileage" min="0" step="1" inputmode="numeric" value="${esc(state.car.mileage ?? '')}" required autofocus></label>
+    ${maxRec ? `<p class="muted small">Найбільший пробіг у записах: ${fmtKm(maxRec)}</p>` : ''}
+    ${formButtons()}</form>`;
+}
+
+function recordForm(id, presetCat) {
+  const r = id ? state.records.find(x => x.id === id) : null;
+  const catId = r?.categoryId || presetCat || (ui.tab === 'history' && ui.historyFilter !== 'all' ? ui.historyFilter : state.categories[0]?.id);
+  const opts = state.categories.map(c => `<option value="${esc(c.id)}"${c.id === catId ? ' selected' : ''}>${esc(c.icon + ' ' + c.name)}</option>`).join('');
+  return `<form data-form="record" data-id="${esc(id || '')}">
+    <h2>${r ? 'Редагувати запис' : 'Новий запис'}</h2>
+    <label>Категорія<select name="categoryId">${opts}</select></label>
+    <label>Що зроблено<input name="title" placeholder="Заміна масла 5W-30 + фільтр" value="${esc(r?.title || '')}"></label>
+    <div class="row2">
+      <label>Дата<input type="date" name="date" value="${esc(r?.date || todayISO())}" required></label>
+      <label>Пробіг, км<input type="number" name="mileage" min="0" step="1" inputmode="numeric" value="${esc(r ? (r.mileage ?? '') : (state.car.mileage ?? ''))}"></label>
+    </div>
+    <div class="row2">
+      <label>Вартість, ₴<input type="number" name="cost" min="0" step="0.01" inputmode="decimal" value="${esc(r?.cost ?? '')}"></label>
+      <label>СТО / майстер<input name="service" value="${esc(r?.service || '')}"></label>
+    </div>
+    <label>Нотатки<textarea name="notes" placeholder="Артикули запчастин, що порадив майстер…">${esc(r?.notes || '')}</textarea></label>
+    ${formButtons()}
+    ${r ? `<button type="button" class="btn danger block" data-action="delete-record" data-id="${esc(r.id)}">🗑 Видалити запис</button>` : ''}
+  </form>`;
+}
+
+function categoryView(id) {
+  const c = catById(id);
+  if (!c) return '<p>Категорію видалено.</p><button class="btn block" data-action="close">Закрити</button>';
+  const recs = recordsOf(id);
+  const total = sum(recs.map(r => r.cost));
+  return `<h2>${esc(c.icon)} ${esc(c.name)}</h2>
+    ${catCard(c, statusOf(c), true)}
+    <p class="muted small" style="margin:4px 4px 0">${c.intervalKm || c.intervalMonths ? 'Інтервал заміни: ' + esc(intervalText(c)) : 'Інтервал не задано — тільки облік ремонтів.'}</p>
+    <div class="btn-row">
+      <button class="btn primary" data-action="add-record" data-cat="${esc(id)}">＋ Запис</button>
+      <button class="btn" data-action="edit-cat" data-id="${esc(id)}">⚙️ Налаштувати</button>
+    </div>
+    <div class="section-title">Історія: ${recs.length}${total ? ' · ' + fmtMoney(total) : ''}</div>
+    ${recs.length ? recs.map(r => recItem(r, false)).join('') : '<div class="empty">Тут ще нічого немає</div>'}
+    <button class="btn block" data-action="close">Закрити</button>`;
+}
+
+function categoryForm(id) {
+  const c = id ? catById(id) : null;
+  return `<form data-form="category" data-id="${esc(id || '')}">
+    <h2>${c ? 'Налаштування категорії' : 'Нова категорія'}</h2>
+    <div class="row2" style="grid-template-columns:80px 1fr">
+      <label>Іконка<input name="icon" maxlength="4" value="${esc(c?.icon || '🔧')}"></label>
+      <label>Назва<input name="name" required placeholder="Напр., Свічки запалювання" value="${esc(c?.name || '')}"></label>
+    </div>
+    <p class="muted small" style="margin:0 0 8px">Інтервал заміни — щоб застосунок підказував, коли пора. Можна лишити порожнім.</p>
+    <div class="row2">
+      <label>Кожні, км<input type="number" name="intervalKm" min="0" step="500" inputmode="numeric" value="${esc(c?.intervalKm ?? '')}"></label>
+      <label>Або кожні, міс.<input type="number" name="intervalMonths" min="0" step="1" inputmode="numeric" value="${esc(c?.intervalMonths ?? '')}"></label>
+    </div>
+    ${formButtons()}
+    ${c ? `<button type="button" class="btn danger block" data-action="delete-cat" data-id="${esc(c.id)}">🗑 Видалити категорію</button>` : ''}
+  </form>`;
+}
+
+function carForm() {
+  const c = state.car;
+  const field = ([k, label, type, ph]) => type === 'textarea'
+    ? `<label>${label}<textarea name="${k}" placeholder="${esc(ph)}">${esc(c[k] || '')}</textarea></label>`
+    : `<label>${label}<input type="${type}" name="${k}"${type === 'number' ? ' inputmode="numeric" min="0"' : ''}${k === 'vin' ? ' maxlength="17" style="text-transform:uppercase"' : ''} placeholder="${esc(ph)}" value="${esc(c[k] ?? '')}"></label>`;
+  const f = Object.fromEntries(CAR_FIELDS.map(x => [x[0], x]));
+  const pair = (a, b) => `<div class="row2">${field(f[a])}${field(f[b])}</div>`;
+  return `<form data-form="car"><h2>Техпаспорт</h2>
+    ${pair('make', 'model')}
+    ${pair('year', 'plate')}
+    ${field(f.vin)}
+    <label>Поточний пробіг, км<input type="number" name="mileage" min="0" step="1" inputmode="numeric" value="${esc(c.mileage ?? '')}"></label>
+    ${pair('engine', 'gearbox')}
+    ${pair('drive', 'color')}
+    ${pair('purchaseDate', 'purchaseMileage')}
+    ${pair('insuranceUntil', 'inspectionUntil')}
+    ${field(f.notes)}
+    ${formButtons()}</form>`;
+}
+
+function exportView() {
+  return `<h2>Резервна копія</h2>
+    <p class="muted small">Скопіюй цей текст і збережи (наприклад, в «Збережені» в Telegram). Відновити — кнопкою «Відновити».</p>
+    <textarea id="exportText" readonly style="min-height:160px">${esc(JSON.stringify(state))}</textarea>
+    <div class="btn-row"><button class="btn" data-action="close">Закрити</button><button class="btn primary" data-action="copy-export">Копіювати</button></div>`;
+}
+function importForm() {
+  return `<form data-form="import"><h2>Відновити з копії</h2>
+    <label>Встав текст резервної копії<textarea name="json" style="min-height:160px" required></textarea></label>
+    <p class="muted small">⚠️ Поточні дані буде замінено.</p>
+    ${formButtons()}</form>`;
+}
+
+/* ---------- Actions ---------- */
+const actions = {
+  tab(el) { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
+  filter(el) { ui.historyFilter = el.dataset.cat; render(); },
+  close() { closeModal(); },
+  'edit-mileage'() { openModal(mileageForm); },
+  'edit-car'() { openModal(carForm); },
+  'add-record'(el) { const cat = el.dataset.cat; openModal(() => recordForm(null, cat)); },
+  'edit-record'(el) { const id = el.dataset.id; openModal(() => recordForm(id)); },
+  'open-cat'(el) { const id = el.dataset.id; openModal(() => categoryView(id)); },
+  'add-cat'() { openModal(() => categoryForm(null)); },
+  'edit-cat'(el) { const id = el.dataset.id; openModal(() => categoryForm(id)); },
+  export() { openModal(exportView); },
+  import() { openModal(importForm); },
+  async 'copy-export'() {
+    const t = $('#exportText');
+    try { await navigator.clipboard.writeText(t.value); }
+    catch (e) { t.select(); document.execCommand('copy'); }
+    toast('Скопійовано'); haptic();
+  },
+  async 'delete-record'(el) {
+    if (!await confirmAsk('Видалити цей запис?')) return;
+    state.records = state.records.filter(r => r.id !== el.dataset.id);
+    closeModal(); commit(); haptic('warning'); toast('Видалено');
+  },
+  async 'delete-cat'(el) {
+    const id = el.dataset.id;
+    const n = state.records.filter(r => r.categoryId === id).length;
+    if (!await confirmAsk(n ? `Видалити категорію разом із записами (${n})?` : 'Видалити категорію?')) return;
+    state.categories = state.categories.filter(c => c.id !== id);
+    state.records = state.records.filter(r => r.categoryId !== id);
+    closeAllModals(); commit(); haptic('warning'); toast('Видалено');
+  },
+};
+
+const forms = {
+  mileage(g) {
+    const v = num(g('mileage'));
+    if (v == null || v < 0) return toast('Вкажи пробіг');
+    state.car.mileage = Math.round(v); state.car.mileageDate = todayISO();
+    closeModal(); commit(); haptic(); toast('Пробіг оновлено');
+  },
+  record(g, form) {
+    const id = form.dataset.id;
+    const cat = catById(g('categoryId'));
+    if (!cat) return toast('Обери категорію');
+    const rec = {
+      id: id || uid(), categoryId: cat.id,
+      title: g('title') || cat.name,
+      date: g('date') || todayISO(),
+      mileage: num(g('mileage')) != null ? Math.round(num(g('mileage'))) : null,
+      cost: num(g('cost')),
+      service: g('service'), notes: g('notes'),
+    };
+    if (id) state.records[state.records.findIndex(r => r.id === id)] = rec;
+    else state.records.push(rec);
+    if (rec.mileage != null && rec.mileage > (state.car.mileage || 0)) { state.car.mileage = rec.mileage; state.car.mileageDate = rec.date; }
+    closeModal(); commit(); haptic(); toast('Збережено');
+  },
+  category(g, form) {
+    const id = form.dataset.id;
+    const name = g('name'); if (!name) return toast('Вкажи назву');
+    const c = { id: id || uid(), icon: g('icon') || '🔧', name, intervalKm: num(g('intervalKm')) || null, intervalMonths: num(g('intervalMonths')) || null };
+    if (id) state.categories[state.categories.findIndex(x => x.id === id)] = c;
+    else state.categories.push(c);
+    closeModal(); commit(); haptic(); toast('Збережено');
+  },
+  car(g) {
+    const car = { ...state.car };
+    CAR_FIELDS.forEach(([k]) => { car[k] = g(k); });
+    car.vin = car.vin.toUpperCase(); car.plate = car.plate.toUpperCase();
+    const m = num(g('mileage'));
+    if (m != null && m !== state.car.mileage) { car.mileage = Math.round(m); car.mileageDate = todayISO(); }
+    state.car = car;
+    closeModal(); commit(); haptic(); toast('Збережено');
+  },
+  async import(g) {
+    let data;
+    try { data = JSON.parse(g('json')); } catch (e) { return toast('Невірний формат'); }
+    if (!data || !Array.isArray(data.records) || !Array.isArray(data.categories)) return toast('Це не резервна копія');
+    if (!await confirmAsk('Замінити всі поточні дані даними з копії?')) return;
+    state = normalize(data);
+    closeAllModals(); commit(); haptic(); toast('Відновлено');
+  },
+};
+
+document.addEventListener('click', e => {
+  if (e.target.id === 'modal') return closeModal();
+  const el = e.target.closest('[data-action]');
+  if (!el || !actions[el.dataset.action]) return;
+  e.preventDefault();
+  actions[el.dataset.action](el);
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const form = e.target, fd = new FormData(form);
+  const g = k => String(fd.get(k) ?? '').trim();
+  forms[form.dataset.form]?.(g, form);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalStack.length) closeModal(); });
+
+/* ---------- Init ---------- */
+(async function init() {
+  if (tg) {
+    try {
+      tg.ready(); tg.expand();
+      if (tgAtLeast('6.1')) tg.BackButton.onClick(() => modalStack.length && closeModal());
+      if (tgAtLeast('7.7')) tg.disableVerticalSwipes();
+    } catch (e) { console.warn(e); }
+  }
+  state = normalize(await Store.load());
+  ui.tab = state.car.make || state.records.length ? 'service' : 'passport';
+  render();
+})();
+</script>
+</body>
+</html>
